@@ -18,11 +18,14 @@ recover state after a restart, and never parses or branches on their contents.
 
 ```toml
 [dependencies]
-omnuv-protocol = { git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.30.0" }
+omnuv-protocol = { git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.31.0" }
 ```
 
-The **tag** is the release a consumer pins (`v0.30.0` today); the crate's own
-`version` in Cargo.toml moves separately and more slowly. It is `0.7.0` at
+The **tag** is the release a consumer pins (`v0.31.0` today); the crate's own
+`version` in Cargo.toml moves separately and more slowly. It is `0.7.1` at
+`v0.31.0`, adding durable run-lease offer and acknowledgement headers (Core
+requires acknowledgement before failover; older agents remain ineligible);
+`0.7.0` at
 `v0.30.0`, because `RecipeSpec`, which a consumer builds by literal, gained
 `sealed_file` (a file of secrets for a recipe's steps, written at first boot
 and never printed; the capability `secret-file`); `0.6.0` at
@@ -70,20 +73,30 @@ September 2026. They build this crate alone, so the check that matters before
 a tag is run by hand: both consumers built against the candidate, without
 editing their manifests.
 
-```text
-P='patch."https://github.com/rsafehelm/omnuv-protocol".omnuv-protocol.path="'"$PWD"'"'
-(cd ../omnuv          && cargo update -p omnuv-protocol --config "$P" &&
-   SQLX_OFFLINE=true cargo test --workspace --no-run --config "$P"; git checkout Cargo.lock)
-(cd ../omnuv-provider && cargo update -p omnuv-protocol --config "$P" &&
-   cargo test --config "$P"; git checkout Cargo.lock)
+```sh
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 check-consumers.py
 ```
 
-**Read the output for `was not used in the crate graph`.** Cargo ignores a
-`[patch]` whose version does not match the locked one, and then builds the
-consumer against the old release: a check that passes having tested nothing
-new. `cargo update` under the patch is what makes it apply after a version
-bump; the warning is how to tell it did not. Found on 24 September 2026, the
-first time the crate version moved.
+Use `--offline` when dependencies are cached. `--core PATH` and
+`--provider PATH` override the sibling repositories. The script copies the
+current working files, including uncommitted changes, into disposable Git
+copies. It patches only those copies and never restores or writes a source
+lockfile or index. Build outputs are isolated too, so an original workspace's
+cached test binary cannot stand in for the candidate's. Cargo's downloaded
+registry and Git objects remain shared caches.
+
+Both consumers run even if the first fails, and any failed update, dependency
+check or build makes the combined exit status nonzero. Core's entire workspace
+is compiled with its tests; the provider's entire workspace is tested. Core's
+database tests still run through `deployment/onv check`.
+
+Before building, the script inspects Cargo's resolved graph for **every
+workspace member**: each modern protocol edge must resolve to the candidate
+copy's manifest. Intentional `v027` compatibility dependencies and
+`onv-workloadd`'s `v0.27.0` pin must retain their original package identities.
+An unused patch or a silently retargeted legacy edge fails the check; reading
+Cargo's warning output is no longer the only guard.
 
 An API change (a new variant, a retyped field) shows here as a consumer that
 no longer compiles, and has to land in that consumer beside the tag bump.
