@@ -2216,9 +2216,22 @@ pub fn desired_state_path(known: u64) -> String {
 /// The session minted at the handshake, sent on every later call.
 pub const HEADER_SESSION: &str = "onv-session";
 /// On every view: the run lease Core grants with it. **A view without it
-/// releases every lease**, so the view and this header come from one handler,
+/// releases leases for machines that view names Running**, so the view and this header come from one handler,
 /// the lease read first.
 pub const HEADER_RUN_LEASE: &str = "onv-run-lease";
+/// On every view (including an unleased view): `<generation> <opaque-token>`.
+/// The generation increases when the set of leased allocation attempts changes,
+/// including release. A provider ignores older offers. It echoes the entire
+/// offer in HEADER_RUN_LEASE_ACK only after synchronously persisting the stop
+/// obligations for the resolved view (file and parent directory synced), before
+/// publishing recovery state or starting a leased machine. The echo is ephemeral:
+/// after restart, acquire a fresh view before acknowledging again.
+/// Core accepts only its current offer and current allocation identities. Neither
+/// an absent echo nor the old run-lease capability is acquisition evidence.
+/// This additive handshake leaves protocol versions 5 and 6 usable; old agents
+/// continue to run, but are ineligible for restart elsewhere without evidence.
+pub const HEADER_RUN_LEASE_OFFER: &str = "onv-run-lease-offer";
+pub const HEADER_RUN_LEASE_ACK: &str = "onv-run-lease-ack";
 /// On a view, while Core holds this provider in restore mode.
 pub const HEADER_RESTORE: &str = "onv-restore";
 /// On every call from an agent that detected a restore Core has not named
