@@ -101,9 +101,10 @@ Cargo's warning output is no longer the only guard.
 An API change (a new variant, a retyped field) shows here as a consumer that
 no longer compiles, and has to land in that consumer beside the tag bump.
 
-`cargo test` fetches the released `v0.27.0` once, by its tag, as a
-dev-dependency (`v027`): `tests/v0_28.rs` holds the current types against the
-release's own. A consumer never builds it.
+`cargo test` builds two tagged dev-dependencies. `tests/v0_28.rs` checks
+the legacy v0.27.0 payloads. `tests/v0_31.rs` exchanges messages with the
+v0.31.0 types pinned by Core and the agent, including model sets and sealed
+recipe files, and compares the lease headers and secret-file capability.
 
 `Cargo.lock` is not committed: this is a library, and each consumer's lock
 decides the versions it builds with.
