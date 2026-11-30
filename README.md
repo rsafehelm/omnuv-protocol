@@ -18,11 +18,11 @@ recover state after a restart, and never parses or branches on their contents.
 
 ```toml
 [dependencies]
-omnuv-protocol = { git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.31.0" }
+omnuv-protocol = { git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.31.1" }
 ```
 
-The **tag** is the release a consumer pins (`v0.31.0` today); the crate's own
-`version` in Cargo.toml moves separately and more slowly. It is `0.7.1` at
+The **tag** is the release a consumer pins (`v0.31.1` is the latest release); the crate's own
+`version` in Cargo.toml moves separately and more slowly. The v0.32.0 candidate uses `0.8.0` because public struct literals gain fields. It was `0.7.1` at
 `v0.31.0`, adding durable run-lease offer and acknowledgement headers (Core
 requires acknowledgement before failover; older agents remain ineligible);
 `0.7.0` at
@@ -101,10 +101,10 @@ Cargo's warning output is no longer the only guard.
 An API change (a new variant, a retyped field) shows here as a consumer that
 no longer compiles, and has to land in that consumer beside the tag bump.
 
-`cargo test` builds two tagged dev-dependencies. `tests/v0_28.rs` checks
+`cargo test` builds three tagged dev-dependencies. `tests/v0_28.rs` checks
 the legacy v0.27.0 payloads. `tests/v0_31.rs` exchanges messages with the
 v0.31.0 types pinned by Core and the agent, including model sets and sealed
-recipe files, and compares the lease headers and secret-file capability.
+recipe files, and compares the lease headers and secret-file capability. `tests/v0_32.rs` exchanges the candidate additions with the v0.31.1 release.
 
 `Cargo.lock` is not committed: this is a library, and each consumer's lock
 decides the versions it builds with.

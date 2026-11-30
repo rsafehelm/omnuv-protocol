@@ -1,6 +1,6 @@
 [package]
 name = "omnuv-protocol"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/rsafehelm/omnuv-protocol"
@@ -14,5 +14,6 @@ serde_json = "1"
 serde_json = "1"
 v027 = { package = "omnuv-protocol", git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.27.0" }
 v031 = { package = "omnuv-protocol", git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.31.0" }
+v0311 = { package = "omnuv-protocol", git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v0.31.1" }
 
 [workspace]
