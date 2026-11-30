@@ -1114,8 +1114,8 @@ pub struct OverlayEnrolment {
     /// own internet interface, on the provider's NAT bridge — never over the
     /// provider's LAN, which the host drops.
     pub management_url: String,
-    /// What the peer calls itself, so a person can recognise it in the
-    /// overlay's own listing and revoke the right one.
+    /// Display name in the overlay's peer listing. Another peer can reuse
+    /// this hostname. To revoke a machine's peer, use its stored peer ID.
     #[serde(default)]
     pub hostname: Option<String>,
 }
