@@ -931,6 +931,12 @@ pub struct InstanceSpec {
     /// an agent that receives `Some` places there or refuses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gpu_node: Option<String>,
+    /// The node Core booked for this machine, as named by [`NodeInventory::local_id`].
+    /// Applies even to CPU-only placements. An agent advertising [`CAPABILITY_TARGET_NODE`]
+    /// must place on this node or report [`StatusOutcome::TargetNodeUnavailable`].
+    /// A conflicting `gpu_node` also requires refusal. If absent, existing placement applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_node: Option<String>,
     /// The model set this machine reads its models from, given to it
     /// read-only by the hypervisor. `None` for every machine but a recipe's
     /// that serves cached models, and from a Core that predates it. An
@@ -1049,6 +1055,7 @@ impl std::fmt::Debug for InstanceSpec {
             built,
             gpu_local_ids,
             gpu_node,
+            target_node,
             model_set,
             reboot_token,
             network,
@@ -1076,6 +1083,7 @@ impl std::fmt::Debug for InstanceSpec {
             .field("built", built)
             .field("gpu_local_ids", gpu_local_ids)
             .field("gpu_node", gpu_node)
+            .field("target_node", target_node)
             .field("model_set", model_set)
             .field("reboot_token", reboot_token)
             .field("network", network)
@@ -2267,6 +2275,10 @@ pub const CAPABILITY_REPORT_INTERVAL: &str = "report-interval";
 /// as it did, in a step.
 pub const CAPABILITY_SECRET_FILE: &str = "secret-file";
 
+/// The agent enforces [`InstanceSpec::target_node`]. Core requires this
+/// capability before relying on a CPU-only reservation on a particular node.
+pub const CAPABILITY_TARGET_NODE: &str = "target-node";
+
 /// **Every capability this contract names.** Core relies on one only where an
 /// agent advertised it, and the floor of what a provider's agents advertised
 /// only rises: a rollback across an addition is answered 426.
@@ -2280,6 +2292,7 @@ pub const CAPABILITIES: &[&str] = &[
     CAPABILITY_CARD_SCRUB,
     CAPABILITY_REPORT_INTERVAL,
     CAPABILITY_SECRET_FILE,
+    CAPABILITY_TARGET_NODE,
 ];
 
 /// What an agent says at its handshake, `POST /provider/v1/handshake`.
@@ -2509,6 +2522,8 @@ pub enum StatusOutcome {
     ImageNotOffered,
     /// Nothing here can hold the spec; `waiting_on` says what is short.
     Unplaceable,
+    /// The machine cannot be placed on the node Core booked. No other node was used.
+    TargetNodeUnavailable,
     /// An outcome this build does not know. Read as no conclusion. Never sent.
     #[serde(other)]
     Unknown,
