@@ -306,6 +306,14 @@ pub struct NodeInventory {
     /// create. Advertised capacity minus this is what can honestly be sold.
     #[serde(default)]
     pub committed: Option<HostCommitment>,
+    /// One opaque reference per marketplace guest observed on this node. The agent
+    /// mints a provider-unique reference, preserves it across restarts and moves
+    /// for the guest's lifetime, and never reuses it for a replacement guest.
+    /// Core keys restore and adoption on the provider and this exact string.
+    /// `None` means the listing was unavailable. `Some([])` is a completed
+    /// listing with no marketplace guests. Owner-only guests remain aggregate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest_refs: Option<Vec<String>>,
 }
 
 /// What the host itself has committed, beyond anything the marketplace created.
@@ -2806,6 +2814,7 @@ mod tests {
                 memory_mib: 65536,
                 disk_gib: 1000,
                 committed: None,
+                guest_refs: None,
                 gpus: vec![GpuDevice {
                     local_id: "0000:01:00.0".into(),
                     vendor: "NVIDIA".into(),

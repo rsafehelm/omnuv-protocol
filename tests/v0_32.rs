@@ -45,3 +45,24 @@ fn target_node_refusal_is_typed_and_the_released_core_reads_unknown() {
     released.instances[0].outcome = Some(v0311::StatusOutcome::Unknown);
     assert_eq!(exchange::<v0311::StatusReport>(&wire), released);
 }
+
+#[test]
+fn guest_refs_preserve_opaque_identifiers_and_listing_completeness() {
+    let released: v0311::InventoryReport =
+        serde_json::from_str(include_str!("golden/v0.28/inventory.json")).unwrap();
+    let mut report: now::InventoryReport = exchange(&released);
+    assert_eq!(report.nodes[0].guest_refs, None);
+    assert!(
+        serde_json::to_value(&report).unwrap()["nodes"][0]
+            .get("guest_refs")
+            .is_none()
+    );
+
+    for refs in [vec![], vec!["guest/Δ x".to_owned(), "00017".to_owned()]] {
+        report.nodes[0].guest_refs = Some(refs.clone());
+        let wire = serde_json::to_value(&report).unwrap();
+        assert_eq!(wire["nodes"][0]["guest_refs"], serde_json::json!(refs));
+        assert_eq!(exchange::<now::InventoryReport>(&wire), report);
+        assert_eq!(exchange::<v0311::InventoryReport>(&wire), released);
+    }
+}
