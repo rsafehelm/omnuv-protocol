@@ -475,6 +475,10 @@ pub struct GeoLocation {
 /// this directly; in Phase 2 the agent sends the identical shape over the wire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryReport {
+    /// Echo of [`HandshakeAccepted::core_generation`] issued to the process
+    /// that collected this report. Omitted when the handshake supplied none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_generation: Option<u64>,
     pub protocol_version: u32,
     pub runtime: RuntimeKind,
     pub capabilities: ComputeCapabilities,
@@ -697,6 +701,10 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 /// default here; a Core that predates it never reads the body at all.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heartbeat {
+    /// Echo of [`HandshakeAccepted::core_generation`] issued to the process
+    /// that collected this report. Omitted when the handshake supplied none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_generation: Option<u64>,
     /// **Which tunables the agent is running**: twelve lowercase hexadecimal
     /// digits of a SHA-256 over them, as its own `check-config` prints them
     /// for the file it was given. So a deployment can prove the running agent
@@ -1904,6 +1912,10 @@ pub struct AuditEntry {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusReport {
+    /// Echo of [`HandshakeAccepted::core_generation`] issued to the process
+    /// that collected this report. Omitted when the handshake supplied none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_generation: Option<u64>,
     pub protocol_version: u32,
     /// A slice of the agent's own audit log since the last report. Bounded by
     /// the agent and again by Core: a provider is semi-trusted, and an
@@ -1933,6 +1945,27 @@ pub struct StatusReport {
     pub observation: Option<Observation>,
 }
 
+impl StatusReport {
+    /// Orders status reports for one provider after Core validates their issuer.
+    /// An issued generation supersedes legacy evidence. Within that generation,
+    /// two observations can be ordered only by their sequence. Legacy peers
+    /// continue to use [`Observation::supersedes`] for live observations.
+    pub fn supersedes(&self, held: &Self) -> bool {
+        if self.core_generation != held.core_generation {
+            // Some(g) outranks None, and Core issues larger numbers on takeover.
+            return self.core_generation > held.core_generation;
+        }
+        let (Some(new), Some(old)) = (&self.observation, &held.observation) else {
+            return false;
+        };
+        if self.core_generation.is_some() {
+            new.sequence > old.sequence
+        } else {
+            new.supersedes(old)
+        }
+    }
+}
+
 /// The provenance of one status report: what was looked at, when, and whether
 /// the looking finished.
 ///
@@ -1943,9 +1976,8 @@ pub struct StatusReport {
 /// consequence is worse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Observation {
-    /// Increments once per agent process start. Two reports from different
-    /// generations cannot be ordered against each other by `sequence` alone,
-    /// so a restart is visible rather than looking like a reordering.
+    /// Legacy, agent-chosen process identifier. Retained for older Core
+    /// releases. [`StatusReport::core_generation`] carries the Core-issued order.
     pub generation: u64,
     /// Monotonic within a generation. Lets Core drop a report that arrived out
     /// of order instead of applying it over newer evidence.
@@ -1983,9 +2015,8 @@ impl Observation {
         self.complete && self.scope.iter().any(|s| s == kind)
     }
 
-    /// Whether this report supersedes one already held. A report from an earlier
-    /// generation is not older — it is from a different process, and only
-    /// `collected_at_unix` can compare across that boundary.
+    /// Legacy ordering for live observations without a Core-issued generation.
+    /// Use [`StatusReport::supersedes`] when comparing complete report envelopes.
     pub fn supersedes(&self, held: &Observation) -> bool {
         if self.generation == held.generation {
             self.sequence > held.sequence
@@ -2287,6 +2318,9 @@ pub const CAPABILITY_SECRET_FILE: &str = "secret-file";
 /// capability before relying on a CPU-only reservation on a particular node.
 pub const CAPABILITY_TARGET_NODE: &str = "target-node";
 
+/// The agent echoes the process generation from [`HandshakeAccepted`] on its reports.
+pub const CAPABILITY_CORE_GENERATION: &str = "core-generation";
+
 /// **Every capability this contract names.** Core relies on one only where an
 /// agent advertised it, and the floor of what a provider's agents advertised
 /// only rises: a rollback across an addition is answered 426.
@@ -2301,6 +2335,7 @@ pub const CAPABILITIES: &[&str] = &[
     CAPABILITY_REPORT_INTERVAL,
     CAPABILITY_SECRET_FILE,
     CAPABILITY_TARGET_NODE,
+    CAPABILITY_CORE_GENERATION,
 ];
 
 /// What an agent says at its handshake, `POST /provider/v1/handshake`.
@@ -2336,6 +2371,15 @@ pub struct Drivers {
 /// What Core answers a handshake it accepts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HandshakeAccepted {
+    /// Core's strictly increasing generation for each new process admitted for
+    /// this provider. Renewing the same process returns its existing generation.
+    /// Core supplies this only to agents advertising [`CAPABILITY_CORE_GENERATION`].
+    /// The agent echoes the value on every heartbeat, inventory, status and
+    /// scrub report, including retries of reports collected by this process.
+    /// Core checks it against the generation it issued before applying a report.
+    /// An absent value selects the legacy report path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_generation: Option<u64>,
     pub protocol_version: u32,
     pub provider_id: String,
     pub heartbeat_interval_secs: u64,
@@ -2681,6 +2725,10 @@ pub struct ScrubSaid {
 /// What `POST /provider/v1/scrubs` carries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ScrubReport {
+    /// Echo of [`HandshakeAccepted::core_generation`] issued to the process
+    /// that collected this report. Omitted when the handshake supplied none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_generation: Option<u64>,
     #[serde(default)]
     pub scrubs: Vec<ScrubSaid>,
 }
@@ -2783,6 +2831,7 @@ mod tests {
 
     fn sample() -> InventoryReport {
         InventoryReport {
+            core_generation: None,
             protocol_version: PROTOCOL_VERSION,
             runtime: RuntimeKind::Proxmox,
             capabilities: ComputeCapabilities {

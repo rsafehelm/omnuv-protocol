@@ -66,3 +66,66 @@ fn guest_refs_preserve_opaque_identifiers_and_listing_completeness() {
         assert_eq!(exchange::<v0311::InventoryReport>(&wire), released);
     }
 }
+
+#[test]
+fn handshake_generation_can_be_echoed_on_every_agent_report() {
+    let old: v0311::HandshakeAccepted =
+        serde_json::from_str(include_str!("golden/v0.28/handshake-accepted.json")).unwrap();
+    let mut reply: now::HandshakeAccepted = exchange(&old);
+    assert_eq!(reply.core_generation, None);
+    reply.core_generation = Some(41);
+    let wire = serde_json::to_value(&reply).unwrap();
+    assert_eq!(wire["core_generation"], 41);
+    let received: now::HandshakeAccepted = exchange(&wire);
+    assert_eq!(received, reply);
+    assert_eq!(exchange::<v0311::HandshakeAccepted>(&wire), old);
+
+    macro_rules! echo {
+        ($report:ident, $fixture:literal) => {{
+            let old: v0311::$report = serde_json::from_str(include_str!($fixture)).unwrap();
+            let mut current: now::$report = exchange(&old);
+            assert_eq!(current.core_generation, None);
+            assert!(
+                serde_json::to_value(&current)
+                    .unwrap()
+                    .get("core_generation")
+                    .is_none()
+            );
+            current.core_generation = received.core_generation;
+            let wire = serde_json::to_value(&current).unwrap();
+            assert_eq!(wire["core_generation"], 41, "{}", stringify!($report));
+            assert_eq!(exchange::<now::$report>(&wire), current);
+            assert_eq!(exchange::<v0311::$report>(&wire), old);
+        }};
+    }
+    echo!(Heartbeat, "golden/v0.28/heartbeat.json");
+    echo!(InventoryReport, "golden/v0.28/inventory.json");
+    echo!(StatusReport, "golden/v0.28/status.json");
+    echo!(ScrubReport, "golden/v0.27/scrubs-report.json");
+}
+
+#[test]
+fn issued_generation_orders_reports_despite_clock_steps_and_sequence_restarts() {
+    let status = |core_generation: Option<u64>, generation: u64, sequence: u64, clock: i64| {
+        serde_json::from_value::<now::StatusReport>(serde_json::json!({
+            "protocol_version": now::PROTOCOL_VERSION,
+            "core_generation": core_generation,
+            "observation": {
+                "generation": generation, "sequence": sequence, "collected_at_unix": clock, "complete": true
+            }
+        })).unwrap()
+    };
+    let held = status(Some(7), 900, 10, 100);
+    let next = status(Some(8), 1, 0, 50);
+    assert!(next.supersedes(&held));
+    assert!(!held.supersedes(&next));
+    assert!(!held.supersedes(&held));
+    assert!(status(Some(7), 1, 11, 50).supersedes(&held));
+    assert!(!status(Some(7), 999, 9, 150).supersedes(&held));
+
+    let legacy = status(None, 1, 0, 300);
+    assert!(next.supersedes(&legacy));
+    assert!(!legacy.supersedes(&next));
+    assert!(status(None, 2, 0, 301).supersedes(&legacy));
+    assert!(!status(None, 2, 1, 299).supersedes(&legacy));
+}

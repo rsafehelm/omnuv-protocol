@@ -292,7 +292,7 @@ fn the_names_are_the_ones_on_the_wire() {
     // v0.28's names are today's first eight, in its order, and what was
     // named since is named here: a capability is added at the end and never
     // renamed or removed (the floor only rises).
-    const SINCE_V0_28: &[&str] = &[now::CAPABILITY_SECRET_FILE, now::CAPABILITY_TARGET_NODE];
+    const SINCE_V0_28: &[&str] = &[now::CAPABILITY_SECRET_FILE, now::CAPABILITY_TARGET_NODE, now::CAPABILITY_CORE_GENERATION];
     assert_eq!(&now::CAPABILITIES[..caps.len()], caps.as_slice());
     assert_eq!(&now::CAPABILITIES[caps.len()..], SINCE_V0_28);
     // The agent of v0.27 advertises those eight, in its own order.
