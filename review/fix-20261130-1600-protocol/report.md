@@ -107,3 +107,7 @@ python3 check-consumers.py --offline --core /home/rmartins/omnuv --provider /hom
 ```
 
 Through 15:28:15 UTC, just after final verification, the session recorded 794.5 seconds since dispatch. Synchronous tool calls accounted for 27.5 seconds, the coordinator handoff for 7.9 seconds and the remaining session time for 759.1 seconds. Asynchronous builds overlap that last interval. The slowest stage was the 116.21-second baseline consumer check.
+
+## Coordinator's change after review (30 November 2026)
+
+R13's `NodeInventory.guest_refs` (a bare list of strings) became `NodeInventory.guests: Option<Vec<ObservedGuest>>`: each guest's opaque `reference` travels with the evidence restore and adoption read today from a Proxmox-specific `pvesh` read (its claim, the marketplace id its tag or stamp names, its size, its overlay label). A bare list could say that references exist, not which guest each belongs to. `observed_guests_carry_opaque_references_and_listing_completeness` covers absent, empty and populated lists both ways against v0.31.1; with `skip_serializing_if` taken off `marketplace_id` it fails (absent evidence written as null), and passes restored. Consumers adopt `guests` and `ObservedGuest` in place of `guest_refs`.

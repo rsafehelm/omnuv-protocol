@@ -47,21 +47,41 @@ fn target_node_refusal_is_typed_and_the_released_core_reads_unknown() {
 }
 
 #[test]
-fn guest_refs_preserve_opaque_identifiers_and_listing_completeness() {
+fn observed_guests_carry_opaque_references_and_listing_completeness() {
     let released: v0311::InventoryReport =
         serde_json::from_str(include_str!("golden/v0.28/inventory.json")).unwrap();
     let mut report: now::InventoryReport = exchange(&released);
-    assert_eq!(report.nodes[0].guest_refs, None);
+    assert_eq!(report.nodes[0].guests, None);
     assert!(
         serde_json::to_value(&report).unwrap()["nodes"][0]
-            .get("guest_refs")
+            .get("guests")
             .is_none()
     );
 
-    for refs in [vec![], vec!["guest/Δ x".to_owned(), "00017".to_owned()]] {
-        report.nodes[0].guest_refs = Some(refs.clone());
+    let guest = |reference: &str, id: Option<&str>, label: Option<&str>| now::ObservedGuest {
+        reference: reference.to_owned(),
+        claim: "onv-instance".to_owned(),
+        marketplace_id: id.map(str::to_owned),
+        vcpus: 4,
+        memory_mib: 8192,
+        disk_gib: 40,
+        label: label.map(str::to_owned),
+    };
+    for guests in [
+        vec![],
+        vec![
+            guest("guest/\u{394} x", Some("bf1da070-a5d2-4257-b033-99c2088d8d3d"), Some("onv-mk-n-i")),
+            guest("00017", None, None),
+        ],
+    ] {
+        report.nodes[0].guests = Some(guests.clone());
         let wire = serde_json::to_value(&report).unwrap();
-        assert_eq!(wire["nodes"][0]["guest_refs"], serde_json::json!(refs));
+        assert_eq!(wire["nodes"][0]["guests"].as_array().map(Vec::len), Some(guests.len()));
+        if let Some(second) = guests.get(1) {
+            // Absent evidence stays absent on the wire, not null.
+            assert!(wire["nodes"][0]["guests"][1].get("marketplace_id").is_none());
+            assert_eq!(wire["nodes"][0]["guests"][1]["reference"], second.reference.as_str());
+        }
         assert_eq!(exchange::<now::InventoryReport>(&wire), report);
         assert_eq!(exchange::<v0311::InventoryReport>(&wire), released);
     }

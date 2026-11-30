@@ -306,14 +306,36 @@ pub struct NodeInventory {
     /// create. Advertised capacity minus this is what can honestly be sold.
     #[serde(default)]
     pub committed: Option<HostCommitment>,
-    /// One opaque reference per marketplace guest observed on this node. The agent
-    /// mints a provider-unique reference, preserves it across restarts and moves
-    /// for the guest's lifetime, and never reuses it for a replacement guest.
-    /// Core keys restore and adoption on the provider and this exact string.
+    /// Every marketplace guest observed on this node, each with the opaque
+    /// reference Core keys restore and adoption on, and the evidence those
+    /// read, so no runtime's own ids (a VMID, a node's local name) are needed.
     /// `None` means the listing was unavailable. `Some([])` is a completed
-    /// listing with no marketplace guests. Owner-only guests remain aggregate.
+    /// listing with no marketplace guests. Owner-only guests remain aggregate,
+    /// in `committed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub guest_refs: Option<Vec<String>>,
+    pub guests: Option<Vec<ObservedGuest>>,
+}
+
+/// A marketplace guest as the agent observed it on a node (R13, the operator's
+/// decision of 30 November 2026). Evidence only: Core decides what it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObservedGuest {
+    /// Minted by the agent, unique within the provider, kept for the guest's
+    /// whole life (restarts and moves included), never given to a replacement.
+    /// Opaque to Core: compared for equality, never parsed.
+    pub reference: String,
+    /// The claim its tags carry: `onv-instance` or `onv-worker`.
+    pub claim: String,
+    /// The marketplace id its key tag or stamp names, when it carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marketplace_id: Option<String>,
+    pub vcpus: u32,
+    pub memory_mib: u64,
+    pub disk_gib: u64,
+    /// The overlay label its first-boot configuration carries, if any: the
+    /// only evidence of its tenant Core accepts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// What the host itself has committed, beyond anything the marketplace created.
@@ -2863,7 +2885,7 @@ mod tests {
                 memory_mib: 65536,
                 disk_gib: 1000,
                 committed: None,
-                guest_refs: None,
+                guests: None,
                 gpus: vec![GpuDevice {
                     local_id: "0000:01:00.0".into(),
                     vendor: "NVIDIA".into(),
