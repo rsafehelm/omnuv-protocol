@@ -22,7 +22,7 @@ omnuv-protocol = { git = "https://github.com/rsafehelm/omnuv-protocol", tag = "v
 ```
 
 The **tag** is the release a consumer pins (`v0.31.1` is the latest release); the crate's own
-`version` in Cargo.toml moves separately and more slowly. The v0.32.0 candidate uses `0.8.0` because public struct literals gain fields. It was `0.7.1` at
+`version` in Cargo.toml moves separately and more slowly. v0.32.0 uses `0.8.0` because public struct literals gain fields; v0.33.0 uses `0.9.0`, adding `InventoryReport.host_prefixes` (the host's own network prefixes, for Core's CIDR-collision guard; `None` from an older agent). It was `0.7.1` at
 `v0.31.0`, adding durable run-lease offer and acknowledgement headers (Core
 requires acknowledgement before failover; older agents remain ineligible);
 `0.7.0` at

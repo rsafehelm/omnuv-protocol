@@ -533,6 +533,17 @@ pub struct InventoryReport {
     /// set there.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_model_sets: Vec<HeldModelSet>,
+    /// **The host's own network prefixes** (v0.33.0): each address a node
+    /// holds on an interface of its own, as its network, `192.168.100.0/24`.
+    /// Core allocates no project network over one (its CIDR-collision guard),
+    /// since a project prefix advertised into the overlay that overlapped one
+    /// would pull a hypervisor's own traffic onto it. The marketplace's own
+    /// tenant networks on the host are not reported.
+    ///
+    /// `None` from an agent before v0.33.0, and Core keeps what it last had;
+    /// `Some(vec![])` is a host with none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_prefixes: Option<Vec<String>>,
 }
 
 impl InventoryReport {
@@ -2893,6 +2904,7 @@ mod tests {
                     vram_mib: 24564,
                 }],
             }],
+            host_prefixes: None,
         }
     }
 
