@@ -1054,6 +1054,16 @@ pub struct InstanceSpec {
     /// removes every entry the marketplace wrote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_devices: Option<Vec<StreamDevice>>,
+    /// **The rank table's generation this member is to run on** (v0.34.0;
+    /// omnuv's docs/plans/multi-node-llm.md, D6 and P4): a member of a model
+    /// served by several machines is told `n`; when it differs from what the
+    /// agent applied, the agent writes it into the guest's own copy of the
+    /// table and restarts the stage there. A noun (R3): the thousandth send
+    /// of `n` changes nothing, and `n + 1` means "run on the new table".
+    /// `None` from a Core that predates it and for a machine that is no such
+    /// member; an older agent ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank_generation: Option<u32>,
 }
 
 /// One device allowed to stream from a machine (v0.27.0).
@@ -1113,6 +1123,7 @@ impl std::fmt::Debug for InstanceSpec {
             attempt,
             certificate,
             stream_devices,
+            rank_generation,
         } = self;
         f.debug_struct("InstanceSpec")
             .field("budget_secs", budget_secs)
@@ -1141,6 +1152,8 @@ impl std::fmt::Debug for InstanceSpec {
             .field("attempt", attempt)
             .field("certificate", certificate)
             .field("stream_devices", &stream_devices.as_ref().map(|d| d.iter().map(|x| x.id.as_str()).collect::<Vec<_>>()))
+            // A number, and what the member runs on: printed.
+            .field("rank_generation", rank_generation)
             .finish()
     }
 }
@@ -1500,6 +1513,12 @@ pub struct InstanceStatus {
     /// `outcome` [`StatusOutcome::DeletedWithResidue`]. Empty otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub residue: Vec<String>,
+    /// **The rank generation the guest's table holds, read back** (v0.34.0):
+    /// what the member runs on, never what it was asked for. `None` from an
+    /// agent that predates it, for a machine that is no such member, and
+    /// while the guest cannot be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_rank_generation: Option<u32>,
 }
 
 /// **The start gate's answer on a stopped machine** (v0.24.0). `ready` when
@@ -3612,6 +3631,7 @@ mod additions_of_11_september {
             ready_to_start: None,
             outcome: None,
             residue: Vec::new(),
+            applied_rank_generation: None,
         })
         .unwrap();
 
@@ -3927,6 +3947,7 @@ mod stream_credential_tests {
             ready_to_start: None,
             outcome: None,
             residue: Vec::new(),
+            applied_rank_generation: None,
         }
     }
 
